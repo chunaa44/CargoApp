@@ -1,0 +1,42 @@
+import '../core/pricing.dart';
+import '../core/validators.dart';
+import 'cargo_status.dart';
+
+class Cargo {
+  final String id;
+  final String userId;
+  String _trackingCode;
+  CargoStatus _status = CargoStatus.registered;
+  double? _weightKg;
+
+  Cargo({required this.id, required this.userId, required String trackingCode})
+    : _trackingCode = Validators.normalizeTrackingCode(trackingCode);
+
+  String get trackingCode => _trackingCode;
+  CargoStatus get status => _status;
+  double? get weightKg => _weightKg;
+  int? get priceMnt => _weightKg == null ? null : Pricing.calculate(_weightKg!);
+  bool get canEdit => status == CargoStatus.registered;
+  bool get canDelete => status == CargoStatus.registered;
+
+  void editTrackingCode(String value) {
+    if (!canEdit) throw StateError('Only registered cargo can be edited');
+    _trackingCode = Validators.normalizeTrackingCode(value);
+  }
+
+  void registerWeight(double value) {
+    if (status != CargoStatus.atWarehouse) {
+      throw StateError('Weight can only be registered at the warehouse');
+    }
+    Pricing.validateWeight(value);
+    _weightKg = value;
+  }
+
+  void advanceTo(CargoStatus target) {
+    if (target != status.next) throw StateError('Invalid status transition');
+    if (target == CargoStatus.transporting && weightKg == null) {
+      throw StateError('Weight is required before transport');
+    }
+    _status = target;
+  }
+}
