@@ -11,4 +11,11 @@ class AppUser {
       throw FormatException('Invalid phone number');
     }
   }
+
+  factory AppUser.fromMap(Map<String, Object?> row) => AppUser(
+    id: row['id'] as String,
+    phone: row['phone'] as String,
+    role: UserRole.values.byName(row['role'] as String),
+  );
+  Map<String, Object?> toMap() => {'id': id, 'phone': phone, 'role': role.name};
 }

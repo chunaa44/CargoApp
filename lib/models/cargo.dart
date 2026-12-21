@@ -39,4 +39,31 @@ class Cargo {
     }
     _status = target;
   }
+
+  factory Cargo.fromMap(Map<String, Object?> row) {
+    final cargo = Cargo(
+      id: row['id'] as String,
+      userId: row['user_id'] as String,
+      trackingCode: row['tracking_code'] as String,
+    );
+    final target = CargoStatus.values.byName(row['status'] as String);
+    final weight = (row['weight_kg'] as num?)?.toDouble();
+    if (target == CargoStatus.registered && weight != null) {
+      throw FormatException('Unexpected weight');
+    }
+    while (cargo.status != target) {
+      cargo.advanceTo(cargo.status.next!);
+      if (cargo.status == CargoStatus.atWarehouse && weight != null) {
+        cargo.registerWeight(weight);
+      }
+    }
+    return cargo;
+  }
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'user_id': userId,
+    'tracking_code': trackingCode,
+    'status': status.name,
+    'weight_kg': weightKg,
+  };
 }
