@@ -16,7 +16,11 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
       return {'/login', '/register'}.contains(path) ? null : '/login';
     }
     final target = auth.user!.role == UserRole.admin ? '/admin' : '/home';
-    return path == target ? null : target;
+    return path == target ||
+            (path.startsWith('$target/cargo/') &&
+                state.pathParameters['id'] != null)
+        ? null
+        : target;
   },
   routes: [
     GoRoute(
@@ -26,7 +30,16 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
     ),
     GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
     GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
-    GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
-    GoRoute(path: '/admin', builder: (_, _) => const HomeScreen(admin: true)),
+    for (final path in ['/home', '/admin'])
+      GoRoute(
+        path: path,
+        builder: (_, _) => HomeScreen(key: ValueKey(auth.user?.id)),
+        routes: [
+          GoRoute(
+            path: 'cargo/:id',
+            builder: (_, state) => CargoDetails(state.pathParameters['id']!),
+          ),
+        ],
+      ),
   ],
 );

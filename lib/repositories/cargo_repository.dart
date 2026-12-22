@@ -8,10 +8,22 @@ class CargoRepository {
   final Database db;
   CargoRepository(this.db);
 
+  Future<List<({Cargo cargo, String phone})>> withOwners() async {
+    final rows = await db.rawQuery(
+      'SELECT c.*, u.phone FROM cargo c JOIN users u ON u.id=c.user_id ORDER BY c.rowid DESC',
+    );
+    return rows
+        .map(
+          (row) => (cargo: Cargo.fromMap(row), phone: row['phone'] as String),
+        )
+        .toList();
+  }
+
   Future<List<Cargo>> forUser(String uid) async => (await db.query(
     'cargo',
     where: 'user_id = ?',
     whereArgs: [uid],
+    orderBy: 'rowid DESC',
   )).map(Cargo.fromMap).toList();
 
   Future<List<CargoStatusHistory>> history(String id) async => (await db.query(
@@ -58,15 +70,25 @@ class CargoRepository {
         if (before != cargo.status) await _record(txn, cargo);
       });
 
-  Future<void> editTrackingCode(String id, String code) =>
-      _change(id, (c) => c.editTrackingCode(code));
+  Future<void> editTrackingCode(
+    String id,
+    String code, {
+    required String owner,
+  }) => _change(id, (c) {
+    if (c.userId != owner) throw StateError('Wrong owner');
+    c.editTrackingCode(code);
+  });
   Future<void> registerWeight(String id, double kg) =>
       _change(id, (c) => c.registerWeight(kg));
   Future<void> advanceTo(String id, CargoStatus status) =>
       _change(id, (c) => c.advanceTo(status));
 
-  Future<void> delete(String id) => db.transaction((txn) async {
-    if (!(await _read(txn, id)).canDelete) {
+  Future<void> delete(String id, {String? owner}) => db.transaction((
+    txn,
+  ) async {
+    final cargo = await _read(txn, id);
+    if (owner != null && cargo.userId != owner) throw StateError('Wrong owner');
+    if (!cargo.canDelete) {
       throw StateError('Only registered cargo can be deleted');
     }
     await txn.delete('cargo', where: 'id = ?', whereArgs: [id]);

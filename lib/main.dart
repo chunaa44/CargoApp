@@ -71,7 +71,7 @@ class _CargoAppState extends State<CargoApp> {
       ChangeNotifierProvider.value(value: auth),
       ChangeNotifierProxyProvider<AuthProvider, CargoProvider>(
         create: (_) => CargoProvider(widget.cargo),
-        update: (_, session, provider) => provider!..setOwner(session.user?.id),
+        update: (_, session, provider) => provider!..setSession(session.user),
       ),
     ],
     child: MaterialApp.router(

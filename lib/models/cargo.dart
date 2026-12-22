@@ -24,8 +24,13 @@ class Cargo {
     _trackingCode = Validators.normalizeTrackingCode(value);
   }
 
+  bool get canWeigh => status == CargoStatus.atWarehouse;
+  bool get canAdvance =>
+      status.next != null &&
+      (status.next != CargoStatus.transporting || weightKg != null);
+
   void registerWeight(double value) {
-    if (status != CargoStatus.atWarehouse) {
+    if (!canWeigh) {
       throw StateError('Weight can only be registered at the warehouse');
     }
     Pricing.validateWeight(value);
@@ -34,7 +39,7 @@ class Cargo {
 
   void advanceTo(CargoStatus target) {
     if (target != status.next) throw StateError('Invalid status transition');
-    if (target == CargoStatus.transporting && weightKg == null) {
+    if (!canAdvance) {
       throw StateError('Weight is required before transport');
     }
     _status = target;
