@@ -10,7 +10,7 @@ import '../models/cargo_status.dart';
 import '../models/cargo_status_history.dart';
 import '../repositories/cargo_repository.dart';
 
-class DuplicateCode implements Exception {}
+export '../repositories/cargo_repository.dart' show DuplicateCode;
 
 class CargoProvider extends ChangeNotifier {
   final CargoRepository? _repository;
@@ -19,6 +19,11 @@ class CargoProvider extends ChangeNotifier {
   bool get admin => _user?.role == UserRole.admin;
   List<Cargo> _items = [];
   List<Cargo> get items => List.unmodifiable(_items);
+  int get total => _items
+      .where((c) => c.status != CargoStatus.delivered)
+      .fold(0, (sum, c) => sum + (c.priceMnt ?? 0));
+  Map<String, String> _names = {};
+  String? name(Cargo c) => _names[c.userId];
   Map<String, String> _phones = {};
   String? phone(Cargo c) => _phones[c.userId];
   bool loading = false, failed = false, saving = false;
@@ -41,6 +46,7 @@ class CargoProvider extends ChangeNotifier {
     _user = user;
     _revision++;
     _items = [];
+    _names = {};
     _phones = {};
     saving = failed = loading = false;
     if (user != null && _repository != null) _load();
@@ -62,6 +68,10 @@ class CargoProvider extends ChangeNotifier {
         final rows = await _repository!.withOwners();
         if (token != _revision) return;
         _items = [for (final row in rows) row.cargo];
+        _names = {
+          for (final row in rows)
+            row.cargo.userId: row.name.isEmpty ? "Нэр бүртгээгүй" : row.name,
+        };
         _phones = {for (final row in rows) row.cargo.userId: row.phone};
       } else {
         final rows = await _repository!.forUser(_user!.id);
@@ -97,14 +107,21 @@ class CargoProvider extends ChangeNotifier {
     return _repository!.history(c.id);
   }
 
-  Future<void> register(String code) {
+  Future<void> register(String code, [String description = ""]) {
     if (_user == null || admin) throw StateError('User required');
     final random = Random.secure();
     final id = List.generate(
       16,
       (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
-    return add(Cargo(id: id, userId: _user!.id, trackingCode: code));
+    return add(
+      Cargo(
+        id: id,
+        userId: _user!.id,
+        description: description,
+        trackingCode: code,
+      ),
+    );
   }
 
   Future<void> add(Cargo c) {
@@ -127,10 +144,15 @@ class CargoProvider extends ChangeNotifier {
     return _save(() => _repository!.delete(c.id, owner: _user!.id));
   }
 
-  Future<void> edit(Cargo c, String code) {
+  Future<void> edit(Cargo c, String code, [String? description]) {
     _check(c, asAdmin: false);
     return _save(
-      () => _repository!.editTrackingCode(c.id, code, owner: _user!.id),
+      () => _repository!.editTrackingCode(
+        c.id,
+        code,
+        description: description,
+        owner: _user!.id,
+      ),
     );
   }
 

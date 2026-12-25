@@ -8,7 +8,7 @@ import '../providers/cargo_provider.dart';
 
 enum ActionType {
   create('Ачаа бүртгэх', 'Ачаа бүртгэлээ.'),
-  edit('Код засах', 'Кодыг шинэчиллээ.'),
+  edit('Ачаа засах', 'Ачааг шинэчиллээ.'),
   weight('Ачааны жин', 'Жинг хадгаллаа.'),
   advance('Төлөв солих', 'Төлөв шинэчлэгдлээ.'),
   delete('Ачаа устгах', 'Ачааг устгалаа.');
@@ -26,6 +26,7 @@ Future<void> cargoDialog(
   final weight = action == ActionType.weight;
   final deleting = action == ActionType.delete;
   final advancing = action == ActionType.advance;
+  var description = c?.description ?? '';
   var value = weight ? c?.weightKg?.toString() ?? '' : c?.trackingCode ?? '';
   double? kg() => double.tryParse(value.replaceAll(',', '.'));
   String? error;
@@ -36,14 +37,21 @@ Future<void> cargoDialog(
     builder: (dialog) => StatefulBuilder(
       builder: (ctx, update) {
         Future<void> submit() async {
+          if (!weight &&
+              !deleting &&
+              !advancing &&
+              description.trim().isEmpty) {
+            update(() => error = 'Барааны тайлбар оруулна уу.');
+            return;
+          }
           update(() {
             busy = true;
             error = null;
           });
           try {
             await switch (action) {
-              ActionType.create => p.register(value),
-              ActionType.edit => p.edit(c!, value),
+              ActionType.create => p.register(value, description.trim()),
+              ActionType.edit => p.edit(c!, value, description.trim()),
               ActionType.delete => p.delete(c!),
               ActionType.advance => p.advance(c!),
               ActionType.weight => p.weigh(c!, kg() ?? 0),
@@ -100,6 +108,17 @@ Future<void> cargoDialog(
                       error = null;
                     }),
                   ),
+                if (!weight && !deleting && !advancing) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: description,
+                    enabled: !busy,
+                    decoration: const InputDecoration(
+                      labelText: 'Барааны тайлбар',
+                    ),
+                    onChanged: (v) => description = v,
+                  ),
+                ],
                 if (weight) Text('Төлбөр: ${fee ?? '—'} ₮'),
                 if (error != null)
                   Text(

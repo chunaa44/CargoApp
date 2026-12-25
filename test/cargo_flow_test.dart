@@ -25,9 +25,8 @@ class ScreenRepo implements CargoRepository {
   @override
   Future<void> create(Cargo cargo) async => rows.add(cargo);
   @override
-  Future<List<({Cargo cargo, String phone})>> withOwners() async => [
-    for (final c in rows) (cargo: c, phone: user.phone),
-  ];
+  Future<List<({Cargo cargo, String name, String phone})>> withOwners() async =>
+      [for (final c in rows) (cargo: c, name: 'Бат', phone: user.phone)];
   @override
   Future<List<CargoStatusHistory>> history(String id) async => [
     CargoStatusHistory(
@@ -97,6 +96,7 @@ void main() {
       expect(() => p.advance(current()), throwsStateError);
       await p.weigh(current(), 1);
       await p.weigh(current(), 2);
+      expect(p.total, 6800);
       expect(current().priceMnt, 6800);
       await p.advance(current());
       expect(p.filter('', CargoStatus.transporting), hasLength(1));
@@ -107,6 +107,7 @@ void main() {
         (await p.history(current())).map((e) => e.status),
         CargoStatus.values,
       );
+      expect(p.total, 0);
       await login(other);
       final id = p.items.single.id;
       await p.delete(p.items.single);
@@ -122,11 +123,13 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byType(FloatingActionButton));
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextFormField), 'abc12345');
+    await t.enterText(find.byType(TextFormField).first, 'abc12345');
+    await t.enterText(find.byType(TextFormField).last, 'Гутал');
     await t.tap(find.text('Хадгалах'));
     await t.pumpAndSettle();
     await t.tap(find.text('ABC12345'));
     await t.pumpAndSettle();
+    expect(find.text('Гутал'), findsOneWidget);
     expect(find.text('2026-12-22 10:30'), findsOneWidget);
     await t.tap(find.text('Устгах'));
     await t.pumpAndSettle();

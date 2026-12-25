@@ -5,12 +5,17 @@ import 'cargo_status.dart';
 class Cargo {
   final String id;
   final String userId;
+  String description;
   String _trackingCode;
   CargoStatus _status = CargoStatus.registered;
   double? _weightKg;
 
-  Cargo({required this.id, required this.userId, required String trackingCode})
-    : _trackingCode = Validators.normalizeTrackingCode(trackingCode);
+  Cargo({
+    this.description = "",
+    required this.id,
+    required this.userId,
+    required String trackingCode,
+  }) : _trackingCode = Validators.normalizeTrackingCode(trackingCode);
 
   String get trackingCode => _trackingCode;
   CargoStatus get status => _status;
@@ -47,6 +52,7 @@ class Cargo {
 
   factory Cargo.fromMap(Map<String, Object?> row) {
     final cargo = Cargo(
+      description: row['description'] as String? ?? '',
       id: row['id'] as String,
       userId: row['user_id'] as String,
       trackingCode: row['tracking_code'] as String,
@@ -65,6 +71,7 @@ class Cargo {
     return cargo;
   }
   Map<String, Object?> toMap() => {
+    'description': description,
     'id': id,
     'user_id': userId,
     'tracking_code': trackingCode,

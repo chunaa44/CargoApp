@@ -16,8 +16,8 @@ class AuthProvider extends ChangeNotifier {
   Future<void> restore() => _run(_repository.restore);
   Future<void> login(String phone, String password) =>
       _run(() => _repository.login(phone, password));
-  Future<void> register(String phone, String password) =>
-      _run(() => _repository.register(phone, password));
+  Future<void> register(String phone, String password, String name) =>
+      _run(() => _repository.register(phone, password, name));
   Future<void> logout() => _run(() async {
     await _repository.logout();
     return null;

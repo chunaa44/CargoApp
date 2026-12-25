@@ -19,6 +19,27 @@ void main() {
     await UserRepository(db).save(AppUser(id: 'u', phone: '81234567'));
   });
   tearDown(() => db.close());
+  test('Upgrade retains old users, cargo and timestamps', () async {
+    await repo.create(item('1'));
+    final before = (await repo.history('1')).single.changedAt;
+    await db.execute('ALTER TABLE users DROP COLUMN name');
+    await db.execute('ALTER TABLE cargo DROP COLUMN description');
+    await db.execute('ALTER TABLE cargo DROP COLUMN synced');
+    await DatabaseHelper.upgrade(db, 1, 2);
+    expect((await UserRepository(db).find('u'))!.phone, '81234567');
+    expect((await repo.history('1')).single.changedAt, before);
+    await UserRepository(db)
+        .save(AppUser(id: 'u', phone: '81234567', name: 'Бат'));
+    await repo.editTrackingCode(
+      '1',
+      'ab123456',
+      owner: 'u',
+      description: 'Гутал',
+    );
+    final row = (await repo.withOwners()).single;
+    expect(row.name, 'Бат');
+    expect(row.cargo.description, 'Гутал');
+  });
   test('Foreign keys, unique codes and cascade', () async {
     expect((await UserRepository(db).find('u'))!.phone, '81234567');
     await expectLater(

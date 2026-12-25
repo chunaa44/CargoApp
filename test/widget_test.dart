@@ -11,12 +11,12 @@ class FakeAuth implements AuthRepository {
   @override
   Future<AppUser?> restore() async => session;
   @override
-  Future<AppUser> register(String phone, String password) async =>
-      session = AppUser(id: '1', phone: phone);
+  Future<AppUser> register(String phone, String password, String name) async =>
+      session = AppUser(id: '1', name: name, phone: phone);
   @override
   Future<AppUser> login(String phone, String password) async {
     if (password != '123456') throw StateError('Rejected');
-    return register(phone, password);
+    return register(phone, password, 'Бат');
   }
 
   @override
@@ -46,13 +46,15 @@ void main() {
     await tester.tap(find.text('Бүртгүүлэх'));
     await tester.pumpAndSettle();
     expect(find.textContaining('6 тэмдэгт'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).first, '91234567');
+    await tester.enterText(find.byType(TextFormField).first, 'Бат');
+    await tester.enterText(find.byType(TextFormField).at(1), '91234567');
     await tester.enterText(find.byType(TextFormField).last, '123456');
     await tester.tap(find.byTooltip('Нууц үг харах'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Нууц үг нуух'), findsOneWidget);
     await tester.tap(find.text('Бүртгүүлэх'));
     await tester.pumpAndSettle();
+    expect(fake.session?.name, 'Бат');
     expect(fake.session?.role, UserRole.user);
     router.go('/admin');
     await tester.pumpAndSettle();

@@ -18,7 +18,7 @@ class AuthRepository {
     return '$phone@cargo.invalid';
   }
 
-  Future<AppUser> _profile(User account) async {
+  Future<AppUser> _profile(User account, [String? name]) async {
     final phone = account.email?.split('@').first ?? '';
     if (emailFor(phone) != account.email) {
       throw const FormatException('Invalid account');
@@ -28,7 +28,11 @@ class AuthRepository {
     final user = await store.runTransaction((txn) async {
       final data = (await txn.get(ref)).data();
       if (data == null) {
-        final created = AppUser(id: account.uid, phone: phone);
+        final created = AppUser(
+          name: name ?? account.displayName ?? phone,
+          id: account.uid,
+          phone: phone,
+        );
         txn.set(ref, created.toMap());
         return created;
       }
@@ -47,15 +51,17 @@ class AuthRepository {
     return account == null ? null : _profile(account);
   }
 
-  Future<AppUser> register(String phone, String password) async {
+  Future<AppUser> register(String phone, String password, String name) async {
     if (!Validators.isPassword(password)) {
       throw const FormatException('Invalid password');
     }
+    if (name.trim().isEmpty) throw const FormatException();
     final result = await auth.createUserWithEmailAndPassword(
       email: emailFor(phone),
       password: password,
     );
-    return _profile(result.user!);
+    await result.user!.updateDisplayName(name.trim());
+    return _profile(result.user!, name.trim());
   }
 
   Future<AppUser> login(String phone, String password) async {

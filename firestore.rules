@@ -1,18 +1,81 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function role(value) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == value;
+    }
+    function owns(data) {
+      return role('user') && data.user_id == request.auth.uid;
+    }
     match /users/{uid} {
-      function owner() {
-        return request.auth != null && request.auth.uid == uid;
-      }
-      allow get: if owner();
-      allow create: if owner()
-        && request.resource.data.keys().hasOnly(['id', 'phone', 'role'])
+      allow get: if signedIn() && (request.auth.uid == uid || role('admin'));
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id', 'name', 'phone', 'role'])
         && request.resource.data.id == uid
         && request.resource.data.role == 'user'
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
         && request.resource.data.phone.matches('^[6-9][0-9]{7}$')
         && request.auth.token.firebase.sign_in_provider == 'password'
         && request.auth.token.email == request.resource.data.phone + '@cargo.invalid';
+    }
+    function codePath(code) {
+      return /databases/$(database)/documents/codes/$(code);
+    }
+    function cargoPath(id) {
+      return /databases/$(database)/documents/cargo/$(id);
+    }
+    match /codes/{code} {
+      allow get: if role('user');
+      allow create: if request.resource.data.keys().hasOnly(['id'])
+        && owns(getAfter(cargoPath(request.resource.data.id)).data)
+        && getAfter(cargoPath(request.resource.data.id)).data.tracking_code == code;
+      allow delete: if owns(get(cargoPath(resource.data.id)).data)
+        && (!existsAfter(cargoPath(resource.data.id))
+          || getAfter(cargoPath(resource.data.id)).data.tracking_code != code);
+    }
+    match /cargo/{id} {
+      function validUserData(d) {
+        return owns(d) && d.id == id && id.matches('^[a-f0-9]{32}$')
+          && d.tracking_code.matches('^[A-Z0-9]{8,20}$')
+          && getAfter(codePath(d.tracking_code)).data.id == id
+          && d.description is string && d.description.size() > 0;
+      }
+      function editable(d) {
+        return owns(d) && d.status == 'registered';
+      }
+      function userEdit(old, d) {
+        return editable(old) && validUserData(d)
+          && d.diff(old).affectedKeys().hasOnly(['description','tracking_code'])
+          && (d.tracking_code == old.tracking_code || !existsAfter(codePath(old.tracking_code)));
+      }
+      function advance(old, d) {
+        return d.diff(old).affectedKeys().hasOnly(['status','history'])
+          && ((old.status == 'registered' && d.status == 'atWarehouse')
+            || (old.status == 'atWarehouse' && old.weight_kg > 0 && d.status == 'transporting')
+            || (old.status == 'transporting' && d.status == 'arrivedInUb')
+            || (old.status == 'arrivedInUb' && d.status == 'delivered'))
+          && d.history.diff(old.history).affectedKeys().hasOnly([d.status])
+          && d.history[d.status] == request.time;
+      }
+      function weigh(old, d) {
+        return old.status == 'atWarehouse' && d.diff(old).affectedKeys().hasOnly(['weight_kg'])
+          && d.weight_kg is number && d.weight_kg > 0 && d.weight_kg <= 1000;
+      }
+      allow read: if role('admin') || owns(resource.data);
+      allow create: if validUserData(request.resource.data)
+        && request.resource.data.keys().hasOnly(['id','user_id','tracking_code','description','status','weight_kg','history'])
+        && request.resource.data.status == 'registered' && request.resource.data.weight_kg == null
+        && request.resource.data.history.keys().hasOnly(['registered'])
+        && request.resource.data.history.registered is timestamp
+        && request.resource.data.history.registered <= request.time;
+      allow update: if userEdit(resource.data, request.resource.data)
+        || (role('admin') && (weigh(resource.data, request.resource.data)
+          || advance(resource.data, request.resource.data)));
+      allow delete: if editable(resource.data) && !existsAfter(codePath(resource.data.tracking_code));
     }
   }
 }

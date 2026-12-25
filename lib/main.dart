@@ -9,6 +9,7 @@ import 'providers/auth_provider.dart';
 import 'providers/cargo_provider.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/cargo_repository.dart';
+import 'repositories/firebase_cargo_repository.dart';
 import 'repositories/user_repository.dart';
 import 'router/app_router.dart';
 
@@ -42,7 +43,7 @@ Future<void> main() async {
         FirebaseFirestore.instance,
         UserRepository(db),
       ),
-      cargo: CargoRepository(db),
+      cargo: FirebaseCargoRepository(db, FirebaseFirestore.instance),
     ),
   );
 }

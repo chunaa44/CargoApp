@@ -4,17 +4,23 @@ import '../models/cargo.dart';
 import '../models/cargo_status.dart';
 import '../models/cargo_status_history.dart';
 
+class DuplicateCode implements Exception {}
+
 class CargoRepository {
   final Database db;
   CargoRepository(this.db);
 
-  Future<List<({Cargo cargo, String phone})>> withOwners() async {
+  Future<List<({Cargo cargo, String name, String phone})>> withOwners() async {
     final rows = await db.rawQuery(
-      'SELECT c.*, u.phone FROM cargo c JOIN users u ON u.id=c.user_id ORDER BY c.rowid DESC',
+      'SELECT c.*, u.name,u.phone FROM cargo c JOIN users u ON u.id=c.user_id ORDER BY c.rowid DESC',
     );
     return rows
         .map(
-          (row) => (cargo: Cargo.fromMap(row), phone: row['phone'] as String),
+          (row) => (
+            cargo: Cargo.fromMap(row),
+            name: row['name'] as String,
+            phone: row['phone'] as String,
+          ),
         )
         .toList();
   }
@@ -74,9 +80,11 @@ class CargoRepository {
     String id,
     String code, {
     required String owner,
+    String? description,
   }) => _change(id, (c) {
     if (c.userId != owner) throw StateError('Wrong owner');
     c.editTrackingCode(code);
+    if (description != null) c.description = description;
   });
   Future<void> registerWeight(String id, double kg) =>
       _change(id, (c) => c.registerWeight(kg));

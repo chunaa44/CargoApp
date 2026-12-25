@@ -14,12 +14,14 @@ class AuthForm extends StatefulWidget {
 
 class _AuthFormState extends State<AuthForm> {
   final form = GlobalKey<FormState>();
+  final name = TextEditingController();
   final phone = TextEditingController();
   final password = TextEditingController();
   bool hidden = true;
 
   @override
   void dispose() {
+    name.dispose();
     phone.dispose();
     password.dispose();
     super.dispose();
@@ -29,7 +31,7 @@ class _AuthFormState extends State<AuthForm> {
     final auth = context.read<AuthProvider>();
     if (auth.busy || !form.currentState!.validate()) return;
     if (widget.register) {
-      auth.register(phone.text, password.text);
+      auth.register(phone.text, password.text, name.text.trim());
     } else {
       auth.login(phone.text, password.text);
     }
@@ -72,6 +74,17 @@ class _AuthFormState extends State<AuthForm> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 32),
+                    if (register) ...[
+                      TextFormField(
+                        controller: name,
+                        enabled: !auth.busy,
+                        decoration: const InputDecoration(labelText: 'Нэр'),
+                        validator: (v) => (v ?? '').trim().isEmpty
+                            ? 'Нэрээ оруулна уу.'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     TextFormField(
                       controller: phone,
                       enabled: !auth.busy,

@@ -30,6 +30,11 @@ class _HomeScreenState extends State<HomeScreen> {
           style: Theme.of(context).textTheme.titleMedium,
         ),
         actions: [
+          IconButton(
+            tooltip: 'Шинэчлэх',
+            onPressed: p.loading || p.saving ? null : p.retry,
+            icon: const Icon(Icons.refresh),
+          ),
           TextButton.icon(
             onPressed: auth.busy ? null : auth.logout,
             icon: const Icon(Icons.logout),
@@ -64,6 +69,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   '${auth.user?.phone ?? ''}   •   Нийт ачаа: ${all.length}',
                 ),
+                if (!p.admin && !p.loading && !p.failed)
+                  Text('Олгогдоогүй ачааны нийт төлбөр: ${p.total} ₮'),
                 if (auth.error != null) Text(auth.error!),
                 const SizedBox(height: 16),
                 TextField(
@@ -169,6 +176,11 @@ class CargoCard extends StatelessWidget {
                   if (onTap != null) const Icon(Icons.chevron_right),
                 ],
               ),
+              if (c.description.isNotEmpty) Text(c.description),
+              if (phone != null)
+                Text(
+                  "Эзэмшигч: ${context.read<CargoProvider>().name(c) ?? 'Нэр бүртгээгүй'}",
+                ),
               if (phone != null) Text('Утас: $phone'),
               const SizedBox(height: 8),
               Row(
@@ -262,7 +274,7 @@ class CargoDetails extends StatelessWidget {
                               ? () => cargoDialog(context, ActionType.edit, c)
                               : null,
                           icon: const Icon(Icons.edit_outlined),
-                          label: const Text('Код засах'),
+                          label: const Text('Ачаа засах'),
                         ),
                         TextButton.icon(
                           style: TextButton.styleFrom(
@@ -314,6 +326,7 @@ class _TimelineState extends State<_Timeline> {
       }
       final rows = snapshot.data;
       if (rows == null) return const LinearProgressIndicator();
+      if (rows.isEmpty) return const Text('Түүх байхгүй байна.');
       return Column(
         children: [
           for (final e in rows)
